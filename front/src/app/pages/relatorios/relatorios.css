@@ -1,0 +1,127 @@
+.barra-filtros {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.periodo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.periodo input {
+  height: 36px;
+  border-radius: 999px;
+}
+.destaque-texto {
+  color: var(--destaque);
+}
+.kpi-valor small {
+  font-size: 14px;
+}
+.grade.duas {
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+  margin-bottom: 18px;
+}
+@media (max-width: 1000px) {
+  .grade.duas {
+    grid-template-columns: 1fr;
+  }
+}
+section.card + section.card {
+  margin-top: 18px;
+}
+
+.ranking,
+.cascata {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ranking li,
+.cascata li {
+  display: grid;
+  grid-template-columns: minmax(110px, 200px) 1fr 90px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto-2);
+}
+.ranking strong,
+.cascata strong {
+  text-align: right;
+}
+.trilho {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--superficie-2);
+  overflow: hidden;
+}
+.ranking .trilho span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--barra);
+  transition: width 0.4s ease-out;
+}
+.ranking .trilho span.primeiro {
+  background: var(--destaque-forte);
+}
+.cascata .trilho {
+  height: 26px;
+  border-radius: 8px;
+  overflow: visible;
+  background: transparent;
+  border-left: 1px solid var(--borda);
+}
+.cascata .trilho span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 6px;
+  transition:
+    left 0.4s,
+    width 0.4s;
+}
+.cascata .total {
+  background: var(--barra);
+}
+.cascata .soma {
+  background: var(--destaque-forte);
+}
+.cascata .subtrai {
+  background: var(--pessego);
+}
+.cascata li {
+  grid-template-columns: 120px 1fr 120px;
+}
+
+.explicacao {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.explicacao dt {
+  font-weight: 700;
+  margin-top: 8px;
+}
+.explicacao dt:first-child {
+  margin-top: 0;
+}
+.explicacao dd {
+  margin: 0;
+  color: var(--texto-2);
+  font-size: 13px;
+}

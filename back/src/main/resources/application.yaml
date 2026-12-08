@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: kardex
+
+  # Valores padrão batem com o docker-compose.yaml da raiz (MySQL na porta 3307,
+  # para não conflitar com outro MySQL na 3306). Em outro ambiente, basta definir
+  # as variáveis DB_URL, DB_USER e DB_PASSWORD.
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3307/kardex}
+    username: ${DB_USER:kardex}
+    password: ${DB_PASSWORD:kardex}
+
+  jpa:
+    # As tabelas são criadas pelo Flyway. O Hibernate só confere se as entidades
+    # batem com o banco e falha na subida se algo estiver diferente.
+    hibernate:
+      ddl-auto: validate
+    # Toda leitura de relacionamentos acontece dentro dos services (@Transactional),
+    # então não precisamos manter a sessão do banco aberta durante a resposta HTTP.
+    open-in-view: false
+
+  flyway:
+    # db/migration: SQL comum (MySQL e H2). db/mysql: o que só existe no MySQL (triggers).
+    locations: classpath:db/migration,classpath:db/mysql
+
+  # SMTP do Mailpit (docker-compose). Os e-mails enviados aparecem em http://localhost:8025
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+
+app:
+  # "Agora" da aplicação: data e hora das movimentações e o "hoje" das validades.
+  fuso-horario: America/Sao_Paulo
+
+  # Na primeira subida (banco sem usuários), cria usuários, produtos, lotes e
+  # dois meses de movimentações de exemplo. Ver config/DadosIniciais.java.
+  dados-iniciais: true
+
+  alertas:
+    # Rotina diária (@Scheduled): segundo minuto hora dia mês dia-da-semana. Todo dia às 7h.
+    cron: "0 0 7 * * *"
+    # Lote "vence em breve" quando a validade está a até N dias.
+    dias-antecedencia: 15
+    email:
+      # Desligado, os alertas vão só para o log.
+      ativo: ${ALERTAS_EMAIL:true}
+      remetente: alertas@kardex.local
+      destinatarios: estoque@kardex.local
+
+  cors:
+    # Endereço do front (Angular). Separe vários com vírgula.
+    origens-permitidas: ${CORS_ORIGENS:http://localhost:4200}

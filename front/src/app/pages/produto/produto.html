@@ -1,0 +1,292 @@
+<a class="voltar" routerLink="/produtos"><app-icone nome="esquerda" [tamanho]="16" /> Produtos</a>
+
+@if (detalhe(); as detalhe) {
+  @let produto = detalhe.produto;
+
+  <header class="pagina-cabecalho">
+    <div>
+      <h1>{{ produto.nome }}</h1>
+      <div class="etiquetas">
+        <span class="pilula">{{ produto.sku }}</span>
+        <span class="pilula azul">{{ produto.categoriaNome }}</span>
+        <span class="pilula" [class.ambar]="produto.perecivel">{{
+          produto.perecivel ? 'Perecível · FEFO' : 'Não perecível · FIFO'
+        }}</span>
+        @if (!produto.ativo) {
+          <span class="pilula pessego">Inativo</span>
+        }
+      </div>
+    </div>
+    <div class="acoes">
+      @if (sessao.admin()) {
+        <button type="button" class="fantasma" (click)="alterarSituacao()">
+          {{ produto.ativo ? 'Inativar' : 'Reativar' }}
+        </button>
+        <button type="button" class="secundario" (click)="abrirEdicao()">
+          <app-icone nome="editar" [tamanho]="16" /> Editar
+        </button>
+      }
+      @if (produto.ativo) {
+        <button type="button" class="secundario" (click)="abrirFormulario('saida')">
+          <app-icone nome="saida" [tamanho]="17" /> Saída
+        </button>
+        <button type="button" class="destaque" (click)="abrirFormulario('entrada')">
+          <app-icone nome="entrada" [tamanho]="17" /> Entrada
+        </button>
+      }
+    </div>
+  </header>
+
+  <section class="grade-kpi">
+    <article class="card kpi">
+      <div class="kpi-topo">
+        <span>Estoque atual</span>
+        @if (produto.abaixoDoMinimo) {
+          <app-anel [percentual]="percentualDoMinimo()" [alerta]="true" [tamanho]="42" />
+        } @else {
+          <span class="kpi-icone"><app-icone nome="produtos" [tamanho]="18" /></span>
+        }
+      </div>
+      <span class="kpi-valor">{{ produto.estoqueAtual | qtd: produto.unidadeMedida }}</span>
+      <span class="kpi-rodape">
+        mínimo {{ produto.estoqueMinimo | qtd: produto.unidadeMedida }}
+        @if (produto.abaixoDoMinimo) {
+          · <span class="pilula pessego">repor</span>
+        }
+      </span>
+    </article>
+    <article class="card kpi">
+      <div class="kpi-topo">
+        <span>Disponível para saída</span
+        ><span class="kpi-icone"><app-icone nome="saida" [tamanho]="18" /></span>
+      </div>
+      <span class="kpi-valor">{{ detalhe.estoqueDisponivel | qtd: produto.unidadeMedida }}</span>
+      <span class="kpi-rodape">
+        @if (detalhe.estoqueVencido > 0) {
+          <span class="pilula pessego"
+            >{{ detalhe.estoqueVencido | qtd: produto.unidadeMedida }} vencido(s)</span
+          >
+        } @else {
+          sem lotes vencidos
+        }
+      </span>
+    </article>
+    <article class="card kpi">
+      <div class="kpi-topo">
+        <span>Valor em estoque</span
+        ><span class="kpi-icone"><app-icone nome="dinheiro" [tamanho]="18" /></span>
+      </div>
+      <span class="kpi-valor">{{ detalhe.valorEmEstoque | currency }}</span>
+      <span class="kpi-rodape">pelo custo de cada lote</span>
+    </article>
+    <article class="card escuro kpi">
+      <div class="kpi-topo">
+        <span>Preço de venda</span
+        ><span class="kpi-icone escuro-icone"><app-icone nome="dinheiro" [tamanho]="18" /></span>
+      </div>
+      <span class="kpi-valor preco">{{ produto.precoVenda | currency }}</span>
+      <span class="kpi-rodape"
+        >custo {{ produto.precoCusto | currency }} · margem {{ margem() | number: '1.0-0' }}%</span
+      >
+    </article>
+  </section>
+
+  <section class="card">
+    <div class="card-cabecalho">
+      <div>
+        <h2>Ordem de saída</h2>
+        <p>
+          {{
+            produto.perecivel
+              ? 'Vence primeiro, sai primeiro (FEFO). Vencidos não saem em venda: registre a perda.'
+              : 'Entrou primeiro, sai primeiro (FIFO).'
+          }}
+        </p>
+      </div>
+    </div>
+
+    @if (detalhe.lotesNaOrdemDeSaida.length) {
+      <ol class="lotes">
+        @for (lote of detalhe.lotesNaOrdemDeSaida; track lote.id; let i = $index) {
+          <li class="lote" [class.vencido]="lote.situacao === 'VENCIDO'">
+            <div class="lote-topo">
+              <span class="ordem">{{
+                lote.situacao === 'VENCIDO' ? '!' : i + 1 - vencidosAntes()
+              }}</span>
+              <span class="lote-codigo">{{ lote.codigo }}</span>
+              <span class="pilula {{ situacoes[lote.situacao].cor }}">
+                {{ lote.validade ? (lote.diasParaVencer | prazo) : 'Sem validade' }}
+              </span>
+            </div>
+            <div class="lote-saldo">
+              <strong class="numero">{{ lote.saldo | qtd: produto.unidadeMedida }}</strong>
+              <span class="mudo">de {{ lote.quantidadeInicial | qtd: produto.unidadeMedida }}</span>
+            </div>
+            <div class="barra" [class.alerta]="lote.situacao === 'VENCIDO'">
+              <span [style.width.%]="usado(lote)"></span>
+            </div>
+            <dl>
+              <div>
+                <dt>Validade</dt>
+                <dd>{{ lote.validade ? (lote.validade | date: 'dd/MM/yyyy') : '—' }}</dd>
+              </div>
+              <div>
+                <dt>Entrada</dt>
+                <dd>{{ lote.dataEntrada | date: 'dd/MM/yyyy' }}</dd>
+              </div>
+              <div>
+                <dt>Custo</dt>
+                <dd>{{ lote.custoUnitario | currency }}</dd>
+              </div>
+            </dl>
+            @if (sessao.admin() && produto.ativo) {
+              <div class="lote-acoes">
+                <button
+                  type="button"
+                  class="pequeno secundario"
+                  (click)="abrirFormulario('perda', lote)"
+                >
+                  <app-icone nome="perda" [tamanho]="15" /> Perda
+                </button>
+                <button
+                  type="button"
+                  class="pequeno secundario"
+                  (click)="abrirFormulario('ajuste', lote)"
+                >
+                  <app-icone nome="ajuste" [tamanho]="15" /> Ajuste
+                </button>
+              </div>
+            }
+          </li>
+        }
+      </ol>
+    } @else {
+      <p class="vazio">Sem estoque. Registre uma entrada para criar o primeiro lote.</p>
+    }
+  </section>
+
+  <section class="card">
+    <div class="card-cabecalho">
+      <div>
+        <h2>Histórico do produto</h2>
+        <p>Últimos 12 meses. O histórico é imutável: correções viram novas movimentações.</p>
+      </div>
+    </div>
+    @if (historico(); as historico) {
+      <div class="tabela-rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Tipo</th>
+              <th>Lote</th>
+              <th class="direita">Quantidade</th>
+              <th class="direita">Estoque após</th>
+              <th>Motivo</th>
+              <th>Usuário</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (mov of historico.conteudo; track mov.id) {
+              <tr>
+                <td>{{ mov.dataHora | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td>
+                  <span class="pilula {{ tipos[mov.tipo].cor }}">{{ tipos[mov.tipo].rotulo }}</span>
+                </td>
+                <td>{{ mov.lote }}</td>
+                <td class="direita numero">{{ mov.quantidade | qtd: produto.unidadeMedida }}</td>
+                <td class="direita numero">
+                  {{ mov.estoqueProdutoApos | qtd: produto.unidadeMedida }}
+                </td>
+                <td>{{ mov.motivo ?? '—' }}</td>
+                <td>{{ mov.usuario }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="vazio">Nenhuma movimentação no último ano.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (historico.totalPaginas > 1) {
+        <div class="paginacao">
+          <span>Página {{ historico.pagina + 1 }} de {{ historico.totalPaginas }}</span>
+          <div class="acoes">
+            <button
+              type="button"
+              class="secundario pequeno"
+              [disabled]="historico.pagina === 0"
+              (click)="irParaPagina(historico.pagina - 1)"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              class="secundario pequeno"
+              [disabled]="historico.pagina + 1 >= historico.totalPaginas"
+              (click)="irParaPagina(historico.pagina + 1)"
+            >
+              Próxima
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </section>
+
+  @if (formulario(); as form) {
+    <app-form-movimentacao
+      [tipo]="form.tipo"
+      [produto]="produto"
+      [lote]="form.lote"
+      (concluido)="concluir()"
+      (fechar)="formulario.set(null)"
+    />
+  }
+
+  @if (editando()) {
+    <app-modal
+      titulo="Editar produto"
+      subtitulo="SKU, unidade e “perecível” ficam fixos: o histórico depende deles."
+      [largura]="600"
+      (fechar)="editando.set(false)"
+    >
+      <form class="formulario" (ngSubmit)="salvarEdicao()" novalidate>
+        <div class="campos">
+          <label class="campo-largo">Nome <input name="nome" [(ngModel)]="edicao.nome" /></label>
+          <label>
+            Categoria
+            <select name="categoria" [(ngModel)]="edicao.categoriaId">
+              @for (categoria of categorias(); track categoria.id) {
+                <option [ngValue]="categoria.id">{{ categoria.nome }}</option>
+              }
+            </select>
+          </label>
+          <label
+            >Estoque mínimo
+            <input name="minimo" type="number" min="0" [(ngModel)]="edicao.estoqueMinimo"
+          /></label>
+          <label
+            >Preço de custo (R$)
+            <input name="custo" type="number" min="0" step="0.01" [(ngModel)]="edicao.precoCusto"
+          /></label>
+          <label
+            >Preço de venda (R$)
+            <input name="venda" type="number" min="0" step="0.01" [(ngModel)]="edicao.precoVenda"
+          /></label>
+          <label class="campo-largo"
+            >Descrição <input name="descricao" [(ngModel)]="edicao.descricao"
+          /></label>
+        </div>
+        @if (erroEdicao()) {
+          <p class="erro-texto" role="alert">{{ erroEdicao() }}</p>
+        }
+        <div class="rodape">
+          <button type="button" class="secundario" (click)="editando.set(false)">Cancelar</button>
+          <button type="submit" class="destaque">Salvar</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+}

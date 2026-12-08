@@ -1,0 +1,142 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Movimentações</h1>
+    <p class="subtitulo">
+      Toda entrada, saída, perda e ajuste, com quem fez e quando. Nada aqui é editado ou apagado.
+    </p>
+  </div>
+  <div class="acoes">
+    <button type="button" class="secundario" (click)="formulario.set('saida')">
+      <app-icone nome="saida" [tamanho]="17" /> Nova saída
+    </button>
+    <button type="button" class="destaque" (click)="formulario.set('entrada')">
+      <app-icone nome="entrada" [tamanho]="17" /> Nova entrada
+    </button>
+  </div>
+</header>
+
+<form class="filtros" (ngSubmit)="buscar()">
+  <label
+    >De <input name="inicio" type="date" [(ngModel)]="filtro.inicio" (change)="buscar()"
+  /></label>
+  <label>Até <input name="fim" type="date" [(ngModel)]="filtro.fim" (change)="buscar()" /></label>
+  <label>
+    Produto
+    <select name="produto" [(ngModel)]="filtro.produtoId" (ngModelChange)="buscar()">
+      <option [ngValue]="null">Todos</option>
+      @for (produto of produtos(); track produto.id) {
+        <option [ngValue]="produto.id">{{ produto.nome }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    Usuário
+    <input
+      name="usuario"
+      placeholder="Login (ex.: operador)"
+      [(ngModel)]="filtro.usuario"
+      (blur)="buscar()"
+    />
+  </label>
+</form>
+
+<div class="chips tipos" role="group" aria-label="Tipo de movimentação">
+  <button type="button" class="chip" [class.ativo]="!filtro.tipo" (click)="escolherTipo(null)">
+    Todos
+  </button>
+  @for (tipo of listaDeTipos; track tipo) {
+    <button
+      type="button"
+      class="chip"
+      [class.ativo]="filtro.tipo === tipo"
+      (click)="escolherTipo(tipo)"
+    >
+      {{ tipos[tipo].rotulo }}
+    </button>
+  }
+</div>
+
+<section class="card" [class.carregando]="carregando()">
+  @if (pagina(); as pagina) {
+    <div class="tabela-rolagem">
+      <table>
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>Tipo</th>
+            <th>Produto</th>
+            <th>Lote</th>
+            <th class="direita">Quantidade</th>
+            <th class="direita">Estoque após</th>
+            <th>Motivo</th>
+            <th>Usuário</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (mov of pagina.conteudo; track mov.id) {
+            <tr>
+              <td>
+                {{ mov.dataHora | date: 'dd/MM/yyyy'
+                }}<small>{{ mov.dataHora | date: 'HH:mm' }}</small>
+              </td>
+              <td>
+                <span class="pilula {{ tipos[mov.tipo].cor }}">{{ tipos[mov.tipo].rotulo }}</span>
+              </td>
+              <td>
+                <a class="produto-link" [routerLink]="['/produtos', mov.produtoId]">
+                  <span class="forte">{{ mov.produtoNome }}</span><small>{{ mov.sku }}</small>
+                </a>
+              </td>
+              <td>
+                {{ mov.lote }}<small>saldo {{ mov.saldoLoteApos }}</small>
+              </td>
+              <td class="direita numero qtd" [class.positiva]="entra(mov.tipo)">
+                {{ entra(mov.tipo) ? '+' : '−' }}{{ mov.quantidade }}
+              </td>
+              <td class="direita numero">{{ mov.estoqueProdutoApos }}</td>
+              <td class="motivo" [title]="mov.motivo ?? ''">{{ mov.motivo ?? '—' }}</td>
+              <td>
+                {{ mov.usuario
+                }}<small class="operacao" [title]="'Operação ' + mov.codigoOperacao"
+                  >op. {{ mov.codigoOperacao.slice(0, 8) }}</small
+                >
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="vazio">Nenhuma movimentação com esses filtros.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="paginacao">
+      <span
+        >{{ pagina.totalElementos }} movimentação(ões) · página {{ pagina.pagina + 1 }} de
+        {{ pagina.totalPaginas || 1 }}</span
+      >
+      <div class="acoes">
+        <button
+          type="button"
+          class="secundario pequeno"
+          [disabled]="pagina.pagina === 0"
+          (click)="irParaPagina(pagina.pagina - 1)"
+        >
+          <app-icone nome="esquerda" [tamanho]="15" /> Anterior
+        </button>
+        <button
+          type="button"
+          class="secundario pequeno"
+          [disabled]="pagina.pagina + 1 >= pagina.totalPaginas"
+          (click)="irParaPagina(pagina.pagina + 1)"
+        >
+          Próxima <app-icone nome="direita" [tamanho]="15" />
+        </button>
+      </div>
+    </div>
+  }
+</section>
+
+@if (formulario(); as tipo) {
+  <app-form-movimentacao [tipo]="tipo" (concluido)="concluir()" (fechar)="formulario.set(null)" />
+}

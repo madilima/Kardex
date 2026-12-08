@@ -1,0 +1,35 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: kardex-mysql
+    environment:
+      MYSQL_DATABASE: kardex
+      MYSQL_USER: kardex
+      MYSQL_PASSWORD: kardex
+      MYSQL_ROOT_PASSWORD: root
+      TZ: America/Sao_Paulo
+    # Com o log binário ligado (padrão do MySQL 8), só um superusuário cria triggers.
+    # Esta opção deixa o usuário da aplicação criar os triggers do histórico (Flyway, db/mysql/V2).
+    command: --log-bin-trust-function-creators=1
+    # Porta 3307 no computador, para não conflitar com outro MySQL na 3306.
+    ports:
+      - "3307:3306"
+    # As tabelas são criadas pelo Flyway e os dados de exemplo pela aplicação, quando a API sobe.
+    volumes:
+      - kardex-dados:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Servidor de e-mail de mentira: recebe os alertas e mostra em http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: kardex-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  kardex-dados:

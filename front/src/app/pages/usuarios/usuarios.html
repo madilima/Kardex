@@ -1,0 +1,80 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Usuários</h1>
+    <p class="subtitulo">
+      Usuários não são excluídos, só inativados: o histórico guarda o login de quem fez cada
+      operação.
+    </p>
+  </div>
+</header>
+
+<div class="grade">
+  <section class="card">
+    <ul class="lista">
+      @for (usuario of usuarios(); track usuario.id) {
+        <li class="linha" [class.inativo]="!usuario.ativo">
+          <span class="avatar" aria-hidden="true">{{ iniciais(usuario.nome) }}</span>
+          <span class="linha-texto">
+            <strong>{{ usuario.nome }}</strong>
+            <small>{{ usuario.login }}</small>
+          </span>
+          <span
+            class="pilula"
+            [class.verde]="usuario.perfil === 'ADMIN'"
+            [class.lilas]="usuario.perfil === 'OPERADOR'"
+          >
+            {{ usuario.perfil === 'ADMIN' ? 'Administrador' : 'Operador' }}
+          </span>
+          @if (usuario.login !== sessao.usuario()?.login) {
+            <button
+              type="button"
+              class="pequeno"
+              [class.secundario]="usuario.ativo"
+              (click)="alterarSituacao(usuario)"
+            >
+              {{ usuario.ativo ? 'Inativar' : 'Reativar' }}
+            </button>
+          } @else {
+            <span class="pilula">Você</span>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="card">
+    <div class="card-cabecalho"><h2>Novo usuário</h2></div>
+    <form (ngSubmit)="criar()" novalidate>
+      <label>Nome <input name="nome" [(ngModel)]="form.nome" /></label>
+      <label
+        >Login
+        <input
+          name="login"
+          autocomplete="off"
+          placeholder="Ex.: joao.lima"
+          [(ngModel)]="form.login"
+      /></label>
+      <label>
+        Senha
+        <input name="senha" type="password" autocomplete="new-password" [(ngModel)]="form.senha" />
+        <span class="dica">De 8 a 72 caracteres. É guardada só como hash (BCrypt).</span>
+      </label>
+      <div class="perfis" role="radiogroup" aria-label="Perfil">
+        <label class="perfil"
+          ><input type="radio" name="perfil" value="OPERADOR" [(ngModel)]="form.perfil" />
+          Operador</label
+        >
+        <label class="perfil"
+          ><input type="radio" name="perfil" value="ADMIN" [(ngModel)]="form.perfil" />
+          Administrador</label
+        >
+      </div>
+      @if (erro()) {
+        <p class="erro-texto" role="alert">{{ erro() }}</p>
+      }
+      <button type="submit" class="destaque">
+        <app-icone nome="mais" [tamanho]="16" /> Criar usuário
+      </button>
+    </form>
+  </section>
+</div>

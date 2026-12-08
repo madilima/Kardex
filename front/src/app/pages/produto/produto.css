@@ -1,0 +1,117 @@
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+  color: var(--texto-2);
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: none;
+}
+.voltar:hover {
+  color: var(--texto);
+}
+.etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+section.card + section.card {
+  margin-top: 18px;
+}
+.escuro-icone {
+  background: var(--escuro-2);
+  color: var(--destaque);
+}
+.preco {
+  color: var(--destaque);
+}
+
+.lotes {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lote {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--superficie-2);
+  border: 1px solid transparent;
+}
+.lote:first-child:not(.vencido) {
+  border-color: var(--destaque-forte);
+}
+.lote.vencido {
+  background: var(--pessego-fundo);
+}
+.lote-topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ordem {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--escuro);
+  color: var(--destaque);
+  font-size: 12px;
+  font-weight: 700;
+}
+.lote.vencido .ordem {
+  background: var(--pessego);
+  color: #fff;
+}
+.lote-codigo {
+  flex: 1;
+  font-weight: 700;
+}
+.lote-saldo {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.lote-saldo strong {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+dt {
+  font-size: 11px;
+  color: var(--texto-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lote-acoes {
+  display: flex;
+  gap: 6px;
+}
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rodape {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

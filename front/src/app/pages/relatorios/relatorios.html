@@ -1,0 +1,249 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Relatórios</h1>
+    <p class="subtitulo">
+      Calculados a partir do histórico de movimentações, pelo custo de cada lote.
+    </p>
+  </div>
+  <div class="acoes">
+    <button type="button" class="secundario" [disabled]="!!baixando()" (click)="baixar('csv')">
+      <app-icone nome="baixar" [tamanho]="16" /> {{ baixando() === 'csv' ? 'Gerando…' : 'CSV' }}
+    </button>
+    <button type="button" class="secundario" [disabled]="!!baixando()" (click)="baixar('pdf')">
+      <app-icone nome="baixar" [tamanho]="16" /> {{ baixando() === 'pdf' ? 'Gerando…' : 'PDF' }}
+    </button>
+  </div>
+</header>
+
+<div class="barra-filtros">
+  <div class="abas" role="tablist" aria-label="Relatório">
+    <button
+      type="button"
+      role="tab"
+      [class.ativo]="aba() === 'giro'"
+      [attr.aria-selected]="aba() === 'giro'"
+      (click)="escolherAba('giro')"
+    >
+      Giro de estoque
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [class.ativo]="aba() === 'balanco'"
+      [attr.aria-selected]="aba() === 'balanco'"
+      (click)="escolherAba('balanco')"
+    >
+      Balanço financeiro
+    </button>
+  </div>
+  <div class="periodo">
+    <div class="chips">
+      @for (dias of atalhos; track dias) {
+        <button
+          type="button"
+          class="chip"
+          [class.ativo]="atalho === dias"
+          (click)="escolherAtalho(dias)"
+        >
+          {{ dias }} dias
+        </button>
+      }
+    </div>
+    <input type="date" aria-label="Início" [(ngModel)]="periodo.inicio" (change)="mudarDatas()" />
+    <span class="mudo">a</span>
+    <input type="date" aria-label="Fim" [(ngModel)]="periodo.fim" (change)="mudarDatas()" />
+  </div>
+</div>
+
+@if (aba() === 'giro') {
+  @if (giro(); as giro) {
+    <section class="grade-kpi">
+      <article class="card escuro kpi">
+        <div class="kpi-topo"><span>Giro geral</span></div>
+        <span class="kpi-valor destaque-texto">{{
+          giro.giroGeral != null ? (giro.giroGeral | number: '1.2-2') : '—'
+        }}</span>
+        <span class="kpi-rodape">custo das saídas ÷ estoque médio em R$</span>
+      </article>
+      <article class="card kpi">
+        <div class="kpi-topo"><span>Custo das saídas (CMV)</span></div>
+        <span class="kpi-valor">{{ giro.custoDasSaidas | currency }}</span>
+        <span class="kpi-rodape">o que saiu, pelo custo de compra</span>
+      </article>
+      <article class="card kpi">
+        <div class="kpi-topo"><span>Estoque médio</span></div>
+        <span class="kpi-valor">{{ giro.estoqueMedioValor | currency }}</span>
+        <span class="kpi-rodape">(início + fim) ÷ 2</span>
+      </article>
+      <article class="card kpi">
+        <div class="kpi-topo"><span>Período</span></div>
+        <span class="kpi-valor">{{ giro.dias }} <small class="mudo">dias</small></span>
+        <span class="kpi-rodape"
+          >{{ giro.inicio | date: 'dd/MM' }} a {{ giro.fim | date: 'dd/MM/yyyy' }}</span
+        >
+      </article>
+    </section>
+
+    <div class="grade duas">
+      <section class="card">
+        <div class="card-cabecalho">
+          <div>
+            <h2>Quem mais gira</h2>
+            <p>Saídas ÷ estoque médio, em quantidade</p>
+          </div>
+        </div>
+        <ul class="ranking">
+          @for (item of ranking(); track item.produto.produtoId; let i = $index) {
+            <li>
+              <span class="nome">{{ item.produto.nome }}</span>
+              <span class="trilho"
+                ><span [class.primeiro]="i === 0" [style.width.%]="item.largura"></span
+              ></span>
+              <strong class="numero">{{ item.produto.giro | number: '1.2-2' }}</strong>
+            </li>
+          } @empty {
+            <li class="vazio">Sem saídas no período.</li>
+          }
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="card-cabecalho">
+          <div><h2>Como ler</h2></div>
+        </div>
+        <dl class="explicacao">
+          <dt>Giro</dt>
+          <dd>
+            Quantas vezes o estoque médio “se renovou”. Giro 2 em 30 dias: o estoque médio vendeu
+            duas vezes.
+          </dd>
+          <dt>Cobertura</dt>
+          <dd>
+            Quantos dias o estoque final dura no ritmo de saída do período. Cobertura baixa pede
+            reposição.
+          </dd>
+          <dt>Giro geral</dt>
+          <dd>Calculado em R$, porque não dá para somar quilos com unidades.</dd>
+        </dl>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="tabela-rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th class="direita">Estoque inicial</th>
+              <th class="direita">Estoque final</th>
+              <th class="direita">Estoque médio</th>
+              <th class="direita">Saídas</th>
+              <th class="direita">Perdas</th>
+              <th class="direita">Custo das saídas</th>
+              <th class="direita">Giro</th>
+              <th class="direita">Cobertura</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of giro.produtos; track p.produtoId) {
+              <tr>
+                <td>
+                  <span class="forte">{{ p.nome }}</span><small>{{ p.sku }}</small>
+                </td>
+                <td class="direita numero">{{ p.estoqueInicial | qtd: p.unidadeMedida }}</td>
+                <td class="direita numero">{{ p.estoqueFinal | qtd: p.unidadeMedida }}</td>
+                <td class="direita numero">{{ p.estoqueMedio | qtd: p.unidadeMedida }}</td>
+                <td class="direita numero">{{ p.saidas | qtd: p.unidadeMedida }}</td>
+                <td class="direita numero">{{ p.perdas | qtd: p.unidadeMedida }}</td>
+                <td class="direita numero">{{ p.custoDasSaidas | currency }}</td>
+                <td class="direita numero forte">
+                  {{ p.giro != null ? (p.giro | number: '1.2-2') : '—' }}
+                </td>
+                <td class="direita numero">
+                  {{
+                    p.coberturaDias != null ? (p.coberturaDias | number: '1.0-1') + ' dias' : '—'
+                  }}
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="9" class="vazio">Sem movimentações no período.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+} @else {
+  @if (balanco(); as balanco) {
+    <section class="card">
+      <div class="card-cabecalho">
+        <div>
+          <h2>Para onde foi o valor do estoque</h2>
+          <p>
+            {{ balanco.inicio | date: 'dd/MM/yyyy' }} a {{ balanco.fim | date: 'dd/MM/yyyy' }} ·
+            inicial + entradas − saídas − perdas + ajustes = final
+          </p>
+        </div>
+      </div>
+      <ul class="cascata">
+        @for (degrau of cascata(); track degrau.rotulo) {
+          <li>
+            <span class="nome">{{ degrau.rotulo }}</span>
+            <span class="trilho">
+              <span
+                class="{{ degrau.tipo }}"
+                [style.left.%]="degrau.inicio"
+                [style.width.%]="degrau.largura"
+              ></span>
+            </span>
+            <strong class="numero">{{ rotuloDegrau(degrau) }}</strong>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="tabela-rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th class="direita">Estoque inicial</th>
+              <th class="direita">Entradas</th>
+              <th class="direita">Saídas</th>
+              <th class="direita">Perdas</th>
+              <th class="direita">Ajustes</th>
+              <th class="direita">Estoque final</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of balanco.produtos; track p.produtoId) {
+              <tr>
+                <td>
+                  <span class="forte">{{ p.nome }}</span><small>{{ p.sku }}</small>
+                </td>
+                <td class="direita numero">{{ p.estoqueInicial | currency }}</td>
+                <td class="direita numero">{{ p.entradas | currency }}</td>
+                <td class="direita numero">{{ p.saidas | currency }}</td>
+                <td class="direita numero">{{ p.perdas | currency }}</td>
+                <td class="direita numero">{{ p.ajustes | currency }}</td>
+                <td class="direita numero forte">{{ p.estoqueFinal | currency }}</td>
+              </tr>
+            }
+            <tr class="total">
+              <td>Total</td>
+              <td class="direita numero">{{ balanco.total.estoqueInicial | currency }}</td>
+              <td class="direita numero">{{ balanco.total.entradas | currency }}</td>
+              <td class="direita numero">{{ balanco.total.saidas | currency }}</td>
+              <td class="direita numero">{{ balanco.total.perdas | currency }}</td>
+              <td class="direita numero">{{ balanco.total.ajustes | currency }}</td>
+              <td class="direita numero">{{ balanco.total.estoqueFinal | currency }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}

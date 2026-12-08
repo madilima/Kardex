@@ -1,0 +1,205 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Olá, {{ primeiroNome() }}</h1>
+    <p class="subtitulo">{{ hoje | date: "EEEE, d 'de' MMMM" }} · veja como está o estoque hoje.</p>
+  </div>
+  <div class="acoes">
+    <button type="button" class="secundario" (click)="formulario.set('saida')">
+      <app-icone nome="saida" [tamanho]="17" /> Nova saída
+    </button>
+    <button type="button" class="destaque" (click)="formulario.set('entrada')">
+      <app-icone nome="entrada" [tamanho]="17" /> Nova entrada
+    </button>
+  </div>
+</header>
+
+@if (dados(); as dados) {
+  <section class="grade-kpi" aria-label="Resumo do estoque">
+    <article class="card escuro kpi">
+      <div class="kpi-topo">
+        <span>Valor em estoque</span>
+        <span class="kpi-icone destaque"><app-icone nome="dinheiro" [tamanho]="18" /></span>
+      </div>
+      <span class="kpi-valor">{{ dados.valorEmEstoque | currency }}</span>
+      <span class="kpi-rodape">pelo custo de cada lote</span>
+    </article>
+    <article class="card kpi">
+      <div class="kpi-topo">
+        <span>Produtos ativos</span>
+        <span class="kpi-icone"><app-icone nome="produtos" [tamanho]="18" /></span>
+      </div>
+      <span class="kpi-valor">{{ dados.produtosAtivos }}</span>
+      <a class="kpi-rodape" routerLink="/produtos">ver catálogo</a>
+    </article>
+    <article class="card kpi">
+      <div class="kpi-topo">
+        <span>Abaixo do mínimo</span>
+        <span class="kpi-icone"><app-icone nome="aviso" [tamanho]="18" /></span>
+      </div>
+      <span class="kpi-valor">{{ dados.produtosAbaixoDoMinimo }}</span>
+      <span class="kpi-rodape">
+        @if (dados.produtosAbaixoDoMinimo) {
+          <span class="pilula pessego">hora de repor</span>
+        } @else {
+          <span class="pilula verde">tudo em dia</span>
+        }
+      </span>
+    </article>
+    <article class="card kpi">
+      <div class="kpi-topo">
+        <span>Validade</span>
+        <span class="kpi-icone"><app-icone nome="calendario" [tamanho]="18" /></span>
+      </div>
+      <span class="kpi-valor">{{ dados.lotesVencendo }} <small>vencendo</small></span>
+      <span class="kpi-rodape">
+        <span
+          class="pilula"
+          [class.pessego]="dados.lotesVencidos"
+          [class.verde]="!dados.lotesVencidos"
+        >
+          {{ dados.lotesVencidos }} lote(s) vencido(s)
+        </span>
+      </span>
+    </article>
+  </section>
+
+  <div class="grade linha-1">
+    <section class="card">
+      <div class="card-cabecalho">
+        <div>
+          <h2>Movimento dos últimos 30 dias</h2>
+          <p>Em R$, pelo custo dos lotes · total {{ reais(totalDaSerie()) }}</p>
+        </div>
+        <div class="abas" role="group" aria-label="O que mostrar no gráfico">
+          @for (item of series; track item.valor) {
+            <button
+              type="button"
+              class="pequeno"
+              [class.ativo]="serie() === item.valor"
+              (click)="serie.set(item.valor)"
+            >
+              {{ item.rotulo }}
+            </button>
+          }
+        </div>
+      </div>
+      <app-grafico-barras
+        [barras]="barras()"
+        [altura]="210"
+        descricao="Movimento por dia nos últimos 30 dias"
+      />
+    </section>
+
+    <section class="card">
+      <div class="card-cabecalho">
+        <h2>Validades</h2>
+        <a class="link" routerLink="/alertas">ver alertas</a>
+      </div>
+      @if (validades().length) {
+        <ul class="lista">
+          @for (lote of validades(); track lote.loteId) {
+            <li>
+              <a class="linha" [routerLink]="['/produtos', lote.produtoId]">
+                <span
+                  class="selo"
+                  [class.pessego]="lote.diasParaVencer < 0"
+                  [class.ambar]="lote.diasParaVencer >= 0"
+                >
+                  <app-icone nome="calendario" [tamanho]="18" />
+                </span>
+                <span class="linha-texto">
+                  <strong>{{ lote.produtoNome }}</strong>
+                  <small>Lote {{ lote.lote }} · {{ lote.saldo | qtd: lote.unidadeMedida }}</small>
+                </span>
+                <span
+                  class="pilula"
+                  [class.pessego]="lote.diasParaVencer < 0"
+                  [class.ambar]="lote.diasParaVencer >= 0"
+                >
+                  {{ lote.diasParaVencer | prazo }}
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="vazio">Nenhum lote vencido ou perto de vencer.</p>
+      }
+    </section>
+  </div>
+
+  <div class="grade linha-2">
+    <section class="card">
+      <div class="card-cabecalho">
+        <h2>Últimas movimentações</h2>
+        <a class="link" routerLink="/movimentacoes">ver histórico</a>
+      </div>
+      <ul class="lista">
+        @for (mov of ultimas(); track mov.id) {
+          <li>
+            <a class="linha" [routerLink]="['/produtos', mov.produtoId]">
+              <span class="selo {{ tipos[mov.tipo].cor }}"
+                ><app-icone [nome]="tipos[mov.tipo].icone" [tamanho]="18"
+              /></span>
+              <span class="linha-texto">
+                <strong>{{ mov.produtoNome }}</strong>
+                <small
+                  >{{ tipos[mov.tipo].rotulo }} · lote {{ mov.lote }} · {{ mov.usuario }}</small
+                >
+              </span>
+              <span class="quando mudo">{{ mov.dataHora | date: 'dd/MM HH:mm' }}</span>
+              <strong class="quantidade numero" [class.positivo]="entra(mov.tipo)">
+                {{ entra(mov.tipo) ? '+' : '−' }}{{ mov.quantidade | number: '1.0-3' }}
+              </strong>
+            </a>
+          </li>
+        } @empty {
+          <li class="vazio">Nenhuma movimentação ainda.</li>
+        }
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="card-cabecalho">
+        <h2>Estoque baixo</h2>
+        <a class="link" [routerLink]="['/produtos']" [queryParams]="{ abaixoDoMinimo: true }"
+          >ver todos</a
+        >
+      </div>
+      @if (alertas()?.estoqueBaixo?.length) {
+        <ul class="lista">
+          @for (item of alertas()!.estoqueBaixo; track item.produtoId) {
+            <li>
+              <a class="linha" [routerLink]="['/produtos', item.produtoId]">
+                <span class="linha-texto">
+                  <strong>{{ item.nome }}</strong>
+                  <small
+                    >{{ item.estoqueAtual | qtd: item.unidadeMedida }} de
+                    {{ item.estoqueMinimo | qtd: item.unidadeMedida }} · faltam
+                    {{ item.faltam | qtd: item.unidadeMedida }}</small
+                  >
+                </span>
+                <app-anel
+                  [percentual]="percentualDoMinimo(item.estoqueAtual, item.estoqueMinimo)"
+                  [alerta]="true"
+                />
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="vazio">Todos os produtos acima do mínimo.</p>
+      }
+    </section>
+  </div>
+} @else {
+  <div class="grade-kpi carregando" aria-busy="true">
+    @for (i of [1, 2, 3, 4]; track i) {
+      <div class="card esqueleto"></div>
+    }
+  </div>
+}
+
+@if (formulario(); as tipo) {
+  <app-form-movimentacao [tipo]="tipo" (concluido)="concluir()" (fechar)="formulario.set(null)" />
+}

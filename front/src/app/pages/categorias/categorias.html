@@ -1,0 +1,65 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Categorias</h1>
+    <p class="subtitulo">Só dá para excluir uma categoria sem produtos.</p>
+  </div>
+</header>
+
+<div class="grade">
+  <section class="card">
+    <ul class="lista">
+      @for (categoria of categorias(); track categoria.id) {
+        <li class="linha" [class.selecionada]="editandoId() === categoria.id">
+          <span class="selo azul"><app-icone nome="categorias" [tamanho]="18" /></span>
+          <span class="linha-texto">
+            <strong>{{ categoria.nome }}</strong>
+            <small>{{ categoria.descricao || 'Sem descrição' }}</small>
+          </span>
+          <span class="acoes">
+            <button
+              type="button"
+              class="fantasma icone-so pequeno"
+              [attr.aria-label]="'Editar ' + categoria.nome"
+              (click)="editar(categoria)"
+            >
+              <app-icone nome="editar" [tamanho]="16" />
+            </button>
+            <button
+              type="button"
+              class="fantasma icone-so pequeno"
+              [attr.aria-label]="'Excluir ' + categoria.nome"
+              (click)="excluir(categoria)"
+            >
+              <app-icone nome="perda" [tamanho]="16" />
+            </button>
+          </span>
+        </li>
+      } @empty {
+        <li class="vazio">Nenhuma categoria ainda.</li>
+      }
+    </ul>
+  </section>
+
+  <section class="card">
+    <div class="card-cabecalho">
+      <h2>{{ editandoId() ? 'Editar categoria' : 'Nova categoria' }}</h2>
+    </div>
+    <form (ngSubmit)="salvar()" novalidate>
+      <label>Nome <input name="nome" placeholder="Ex.: Padaria" [(ngModel)]="form.nome" /></label>
+      <label
+        >Descrição <input name="descricao" placeholder="Opcional" [(ngModel)]="form.descricao"
+      /></label>
+      @if (erro()) {
+        <p class="erro-texto" role="alert">{{ erro() }}</p>
+      }
+      <div class="acoes">
+        <button type="submit" class="destaque">
+          {{ editandoId() ? 'Salvar' : 'Criar categoria' }}
+        </button>
+        @if (editandoId()) {
+          <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
+        }
+      </div>
+    </form>
+  </section>
+</div>

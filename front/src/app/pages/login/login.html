@@ -1,0 +1,80 @@
+<div class="pagina">
+  <section class="apresentacao" aria-hidden="true">
+    <div class="marca"><app-logo [tamanho]="40" /> Kardex</div>
+
+    <div class="vitrine">
+      <h2>O estoque certo,<br />na ordem certa.</h2>
+      <p>
+        Lotes com validade, saída automática pelo FEFO, histórico que ninguém apaga e alertas todo
+        dia às 7h.
+      </p>
+
+      <div class="ficha">
+        <div class="ficha-topo">
+          <span class="selo verde"><app-icone nome="produtos" [tamanho]="18" /></span>
+          <div>
+            <strong>Leite integral 1 L</strong>
+            <small>Ordem de saída</small>
+          </div>
+        </div>
+        <ol>
+          <li><span>LT2611B</span><em class="pilula ambar">Vence em 5 dias</em><b>89 un</b></li>
+          <li><span>LT2612C</span><em class="pilula verde">Na validade</em><b>60 un</b></li>
+        </ol>
+      </div>
+    </div>
+
+    <p class="rodape">Projeto de estudo · Java, Spring Boot, MySQL e Angular</p>
+  </section>
+
+  <section class="formulario">
+    <form (ngSubmit)="entrar()" novalidate>
+      <div class="cabecalho">
+        <h1>Entrar</h1>
+        <p class="subtitulo">Use o seu usuário do Kardex.</p>
+      </div>
+
+      <label>
+        Usuário
+        <input name="login" autocomplete="username" [(ngModel)]="login" />
+      </label>
+      <label>
+        Senha
+        <input name="senha" type="password" autocomplete="current-password" [(ngModel)]="senha" />
+      </label>
+
+      @if (erro()) {
+        <p class="erro-texto" role="alert">{{ erro() }}</p>
+      }
+
+      <button type="submit" class="destaque largo" [disabled]="entrando()">
+        {{ entrando() ? 'Entrando…' : 'Entrar' }}
+      </button>
+
+      <div class="exemplos">
+        <p class="mudo">Usuários de exemplo</p>
+        @for (exemplo of exemplos; track exemplo.login) {
+          <button type="button" class="exemplo" [disabled]="entrando()" (click)="usar(exemplo)">
+            <span
+              class="selo"
+              [class.verde]="exemplo.login === 'admin'"
+              [class.lilas]="exemplo.login !== 'admin'"
+            >
+              <app-icone
+                [nome]="exemplo.login === 'admin' ? 'escudo' : 'produtos'"
+                [tamanho]="18"
+              />
+            </span>
+            <span class="exemplo-texto">
+              <strong
+                >{{ exemplo.perfil }} <code>{{ exemplo.login }}</code></strong
+              >
+              <small>{{ exemplo.descricao }}</small>
+            </span>
+            <app-icone nome="direita" [tamanho]="18" />
+          </button>
+        }
+      </div>
+    </form>
+  </section>
+</div>

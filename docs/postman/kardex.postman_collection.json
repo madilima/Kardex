@@ -1,0 +1,1951 @@
+{
+  "info": {
+    "_postman_id": "fa8468b7-cbb3-51d7-a821-7e822321a24d",
+    "name": "Kardex — Gerenciamento de Estoque",
+    "description": "Rode as pastas em ordem (ou a coleção inteira). Cada execução cria categoria, produto, lotes e usuário novos, com um sufixo único.\n\nLogin: HTTP Basic. A coleção usa o admin por padrão; as requisições do operador têm o login dele.\n\nPelo terminal, com a API rodando:\npostman collection run docs/postman/kardex.postman_collection.json",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "{{admin_login}}"
+      },
+      {
+        "key": "password",
+        "value": "{{admin_senha}}"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "1. Login e perfis",
+      "item": [
+        {
+          "name": "Sem login → 401",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Sufixo único por execução: SKU, lotes, categoria e login não se repetem entre execuções.",
+                  "pm.collectionVariables.set(\"sufixo\", Date.now().toString().slice(-8));",
+                  "const dia = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set(\"validade_depois\", dia(60));",
+                  "pm.collectionVariables.set(\"validade_antes\", dia(20));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"Faça login\"));",
+                  "pm.test(\"Avisa que o login é HTTP Basic\", () => pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.include(\"Basic\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/produtos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produtos"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Senha errada → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"Usuário ou senha inválidos\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/produtos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produtos"
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "senha-errada"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Quem sou eu (operador)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Perfil OPERADOR\", () => pm.expect(pm.response.json().perfil).to.eql(\"OPERADOR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/eu",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "eu"
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Categorias",
+      "item": [
+        {
+          "name": "Criar categoria (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "pm.collectionVariables.set(\"categoriaId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categorias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Padaria {{sufixo}}\",\n  \"descricao\": \"Pães e bolos\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Categoria repetida → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"Já existe a categoria\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categorias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"padaria {{sufixo}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Operador não cria categoria → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"não tem permissão\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categorias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Outra {{sufixo}}\"\n}"
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar categorias (operador)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Traz a categoria criada\", () => {",
+                  "    const ids = pm.response.json().map(c => c.id);",
+                  "    pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"categoriaId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categorias"
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Produtos",
+      "item": [
+        {
+          "name": "Cadastrar produto (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const produto = pm.response.json();",
+                  "pm.collectionVariables.set(\"produtoId\", produto.id);",
+                  "pm.test(\"SKU normalizado para maiúsculas\", () => pm.expect(produto.sku).to.eql(\"TST-\" + pm.collectionVariables.get(\"sufixo\")));",
+                  "pm.test(\"Começa sem estoque e abaixo do mínimo\", () => {",
+                  "    pm.expect(produto.estoqueAtual).to.eql(0);",
+                  "    pm.expect(produto.abaixoDoMinimo).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/produtos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produtos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"tst-{{sufixo}}\",\n  \"nome\": \"Pão de forma integral\",\n  \"descricao\": \"Pacote 500 g\",\n  \"categoriaId\": {{categoriaId}},\n  \"unidadeMedida\": \"PCT\",\n  \"precoCusto\": 6.50,\n  \"precoVenda\": 9.90,\n  \"estoqueMinimo\": 10,\n  \"perecivel\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "SKU repetido → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"Já existe um produto com o SKU\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/produtos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produtos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"tst-{{sufixo}}\",\n  \"nome\": \"Pão de forma integral\",\n  \"descricao\": \"Pacote 500 g\",\n  \"categoriaId\": {{categoriaId}},\n  \"unidadeMedida\": \"PCT\",\n  \"precoCusto\": 6.50,\n  \"precoVenda\": 9.90,\n  \"estoqueMinimo\": 10,\n  \"perecivel\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Preço de venda abaixo do custo → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"preço de venda não pode ser menor\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/produtos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produtos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"tst2-{{sufixo}}\",\n  \"nome\": \"Pão de forma integral\",\n  \"descricao\": \"Pacote 500 g\",\n  \"categoriaId\": {{categoriaId}},\n  \"unidadeMedida\": \"PCT\",\n  \"precoCusto\": 6.50,\n  \"precoVenda\": 5.00,\n  \"estoqueMinimo\": 10,\n  \"perecivel\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Campos inválidos → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"O SKU é obrigatório\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/produtos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produtos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"\",\n  \"nome\": \"\",\n  \"unidadeMedida\": \"UN\",\n  \"precoCusto\": -1,\n  \"precoVenda\": 1,\n  \"estoqueMinimo\": 0,\n  \"perecivel\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Operador não cadastra produto → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"não tem permissão\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/produtos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produtos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"tst-{{sufixo}}\",\n  \"nome\": \"Pão de forma integral\",\n  \"descricao\": \"Pacote 500 g\",\n  \"categoriaId\": {{categoriaId}},\n  \"unidadeMedida\": \"PCT\",\n  \"precoCusto\": 6.50,\n  \"precoVenda\": 9.90,\n  \"estoqueMinimo\": 10,\n  \"perecivel\": true\n}"
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Alterar produto (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Preço de venda alterado\", () => pm.expect(pm.response.json().precoVenda).to.eql(10.5));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/produtos/{{produtoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produtos",
+                "{{produtoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Pão de forma integral 500 g\",\n  \"descricao\": \"Pacote\",\n  \"categoriaId\": {{categoriaId}},\n  \"precoCusto\": 6.50,\n  \"precoVenda\": 10.50,\n  \"estoqueMinimo\": 10\n}"
+            }
+          }
+        },
+        {
+          "name": "Listar abaixo do mínimo (operador)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Traz o produto novo\", () => pm.expect(pm.response.json().map(p => p.id)).to.include(Number(pm.collectionVariables.get(\"produtoId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/produtos?abaixoDoMinimo=true&busca={{sufixo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produtos"
+              ],
+              "query": [
+                {
+                  "key": "abaixoDoMinimo",
+                  "value": "true"
+                },
+                {
+                  "key": "busca",
+                  "value": "{{sufixo}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Movimentações (FEFO)",
+      "item": [
+        {
+          "name": "Entrada: lote que vence DEPOIS (operador)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const operacao = pm.response.json();",
+                  "pm.collectionVariables.set(\"loteDepoisId\", operacao.movimentacoes[0].loteId);",
+                  "pm.test(\"Registrado em nome do operador\", () => pm.expect(operacao.movimentacoes[0].usuario).to.eql(pm.collectionVariables.get(\"operador_login\")));",
+                  "pm.test(\"Estoque 10\", () => pm.expect(operacao.estoqueAtual).to.eql(10));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes/entradas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes",
+                "entradas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produtoId\": {{produtoId}},\n  \"codigoLote\": \"B-{{sufixo}}\",\n  \"validade\": \"{{validade_depois}}\",\n  \"quantidade\": 10,\n  \"custoUnitario\": 6.40,\n  \"observacao\": \"NF 1001\"\n}"
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Entrada: lote que vence ANTES (operador)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const operacao = pm.response.json();",
+                  "pm.collectionVariables.set(\"loteAntesId\", operacao.movimentacoes[0].loteId);",
+                  "pm.test(\"Sem custo informado, usa o preço de custo do produto\", () => pm.expect(operacao.movimentacoes[0].custoUnitario).to.eql(6.5));",
+                  "pm.test(\"Estoque 20\", () => pm.expect(operacao.estoqueAtual).to.eql(20));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes/entradas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes",
+                "entradas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produtoId\": {{produtoId}},\n  \"codigoLote\": \"A-{{sufixo}}\",\n  \"validade\": \"{{validade_antes}}\",\n  \"quantidade\": 10,\n  \"observacao\": \"NF 1002\"\n}"
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Lote repetido → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"já foi registrado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes/entradas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes",
+                "entradas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produtoId\": {{produtoId}},\n  \"codigoLote\": \"a-{{sufixo}}\",\n  \"validade\": \"{{validade_antes}}\",\n  \"quantidade\": 1\n}"
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Perecível sem validade → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"informe a validade\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes/entradas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes",
+                "entradas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produtoId\": {{produtoId}},\n  \"codigoLote\": \"C-{{sufixo}}\",\n  \"quantidade\": 1\n}"
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Fração em produto por pacote → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"só quantidades inteiras\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes/saidas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes",
+                "saidas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produtoId\": {{produtoId}},\n  \"quantidade\": 1.5\n}"
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Saída de 12: FEFO (operador)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const operacao = pm.response.json();",
+                  "const sufixo = pm.collectionVariables.get(\"sufixo\");",
+                  "pm.test(\"Sai primeiro o lote que vence antes, mesmo tendo entrado depois\", () => {",
+                  "    pm.expect(operacao.movimentacoes.map(m => m.lote)).to.eql([\"A-\" + sufixo, \"B-\" + sufixo]);",
+                  "    pm.expect(operacao.movimentacoes.map(m => m.quantidade)).to.eql([10, 2]);",
+                  "});",
+                  "pm.test(\"As duas linhas são uma operação só\", () => pm.expect(operacao.movimentacoes[1].codigoOperacao).to.eql(operacao.codigoOperacao));",
+                  "pm.test(\"Estoque 8\", () => pm.expect(operacao.estoqueAtual).to.eql(8));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes/saidas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes",
+                "saidas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produtoId\": {{produtoId}},\n  \"quantidade\": 12,\n  \"observacao\": \"Venda balcão\"\n}"
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Saída maior que o estoque → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"Estoque insuficiente. Disponível: 8 pct\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes/saidas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes",
+                "saidas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produtoId\": {{produtoId}},\n  \"quantidade\": 100\n}"
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Operador não registra perda → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"não tem permissão\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes/perdas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes",
+                "perdas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"loteId\": {{loteDepoisId}},\n  \"quantidade\": 1,\n  \"motivo\": \"Embalagem rasgada\"\n}"
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Perda sem motivo → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"O motivo é obrigatório\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes/perdas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes",
+                "perdas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"loteId\": {{loteDepoisId}},\n  \"quantidade\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Perda (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "pm.test(\"Tipo PERDA e estoque 7\", () => {",
+                  "    pm.expect(pm.response.json().tipo).to.eql(\"PERDA\");",
+                  "    pm.expect(pm.response.json().estoqueAtual).to.eql(7);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes/perdas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes",
+                "perdas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"loteId\": {{loteDepoisId}},\n  \"quantidade\": 1,\n  \"motivo\": \"Embalagem rasgada\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Ajuste por contagem (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "pm.test(\"Contou 8, o sistema tinha 7: ajuste positivo de 1\", () => {",
+                  "    pm.expect(pm.response.json().tipo).to.eql(\"AJUSTE_POSITIVO\");",
+                  "    pm.expect(pm.response.json().quantidade).to.eql(1);",
+                  "    pm.expect(pm.response.json().estoqueAtual).to.eql(8);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes/ajustes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes",
+                "ajustes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"loteId\": {{loteDepoisId}},\n  \"contagem\": 8,\n  \"motivo\": \"Inventário: achado 1 pacote no depósito\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Detalhe do produto: ordem de saída (operador)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const detalhe = pm.response.json();",
+                  "pm.test(\"Só o lote B tem saldo\", () => {",
+                  "    pm.expect(detalhe.lotesNaOrdemDeSaida.length).to.eql(1);",
+                  "    pm.expect(detalhe.lotesNaOrdemDeSaida[0].saldo).to.eql(8);",
+                  "});",
+                  "pm.test(\"Valor em estoque = 8 × R$ 6,40\", () => pm.expect(detalhe.valorEmEstoque).to.eql(51.2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/produtos/{{produtoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "produtos",
+                "{{produtoId}}"
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Histórico do produto (operador)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const pagina = pm.response.json();",
+                  "pm.test(\"2 entradas + 2 linhas da saída + perda + ajuste\", () => pm.expect(pagina.totalElementos).to.eql(6));",
+                  "pm.test(\"Do mais recente para o mais antigo\", () => pm.expect(pagina.conteudo[0].tipo).to.eql(\"AJUSTE_POSITIVO\"));",
+                  "pm.test(\"Toda linha tem usuário e data\", () => pagina.conteudo.forEach(m => {",
+                  "    pm.expect(m.usuario).to.be.a(\"string\");",
+                  "    pm.expect(m.dataHora).to.be.a(\"string\");",
+                  "}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/movimentacoes?produtoId={{produtoId}}&tamanho=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movimentacoes"
+              ],
+              "query": [
+                {
+                  "key": "produtoId",
+                  "value": "{{produtoId}}"
+                },
+                {
+                  "key": "tamanho",
+                  "value": "20"
+                }
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Alertas",
+      "item": [
+        {
+          "name": "Consultar alertas (operador)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const alertas = pm.response.json();",
+                  "pm.test(\"Formato\", () => pm.expect(alertas).to.have.keys(\"geradoEm\", \"diasAntecedencia\", \"total\", \"estoqueBaixo\", \"vencendo\", \"vencidos\"));",
+                  "pm.test(\"O produto novo (8 de 10) está abaixo do mínimo\", () =>",
+                  "    pm.expect(alertas.estoqueBaixo.map(p => p.produtoId)).to.include(Number(pm.collectionVariables.get(\"produtoId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alertas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alertas"
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rodar a verificação agora (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Devolve os alertas enviados (veja o e-mail em http://localhost:8025)\", () => pm.expect(pm.response.json().total).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alertas/verificar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alertas",
+                "verificar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Operador não dispara a verificação → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"não tem permissão\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alertas/verificar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alertas",
+                "verificar"
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Relatórios",
+      "item": [
+        {
+          "name": "Giro de estoque (JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const giro = pm.response.json();",
+                  "pm.test(\"Período padrão de 30 dias\", () => pm.expect(giro.dias).to.eql(30));",
+                  "pm.test(\"Traz o produto novo com 12 saídas\", () => {",
+                  "    const linha = giro.produtos.find(p => p.produtoId === Number(pm.collectionVariables.get(\"produtoId\")));",
+                  "    pm.expect(linha.saidas).to.eql(12);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/relatorios/giro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "relatorios",
+                "giro"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Giro de estoque (CSV)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Tipo text/csv\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/csv\"));",
+                  "pm.test(\"Baixa como arquivo .csv\", () => pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\".csv\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/relatorios/giro/csv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "relatorios",
+                "giro",
+                "csv"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Giro de estoque (PDF)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Tipo application/pdf\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));",
+                  "pm.test(\"Baixa como arquivo .pdf\", () => pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\".pdf\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/relatorios/giro/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "relatorios",
+                "giro",
+                "pdf"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Balanço financeiro (JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const t = pm.response.json().total;",
+                  "pm.test(\"O balanço fecha\", () => {",
+                  "    const calculado = t.estoqueInicial + t.entradas - t.saidas - t.perdas + t.ajustes;",
+                  "    pm.expect(calculado).to.be.closeTo(t.estoqueFinal, 0.001);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/relatorios/balanco",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "relatorios",
+                "balanco"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Balanço financeiro (CSV)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Tipo text/csv\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/csv\"));",
+                  "pm.test(\"Baixa como arquivo .csv\", () => pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\".csv\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/relatorios/balanco/csv?inicio=2026-11-01&fim=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "relatorios",
+                "balanco",
+                "csv"
+              ],
+              "query": [
+                {
+                  "key": "inicio",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "fim",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Balanço financeiro (PDF)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Tipo application/pdf\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));",
+                  "pm.test(\"Baixa como arquivo .pdf\", () => pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\".pdf\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/relatorios/balanco/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "relatorios",
+                "balanco",
+                "pdf"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Período invertido → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"data inicial\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/relatorios/giro?inicio=2026-12-01&fim=2026-11-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "relatorios",
+                "giro"
+              ],
+              "query": [
+                {
+                  "key": "inicio",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "fim",
+                  "value": "2026-11-01"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Operador não vê relatórios → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"não tem permissão\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/relatorios/giro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "relatorios",
+                "giro"
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{operador_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operador_senha}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Usuários",
+      "item": [
+        {
+          "name": "Criar operador (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const usuario = pm.response.json();",
+                  "pm.collectionVariables.set(\"usuarioId\", usuario.id);",
+                  "pm.test(\"Nunca devolve a senha\", () => pm.expect(usuario).to.not.have.property(\"senha\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Operador Temporário\",\n  \"login\": \"op{{sufixo}}\",\n  \"senha\": \"senha-forte-123\",\n  \"perfil\": \"OPERADOR\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login repetido → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"já está em uso\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Outro\",\n  \"login\": \"OP{{sufixo}}\",\n  \"senha\": \"senha-forte-123\",\n  \"perfil\": \"OPERADOR\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Novo usuário entra",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/eu",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "eu"
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "op{{sufixo}}"
+                },
+                {
+                  "key": "password",
+                  "value": "senha-forte-123"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Inativar usuário (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test(\"Inativo\", () => pm.expect(pm.response.json().ativo).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/{{usuarioId}}/inativar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{usuarioId}}",
+                "inativar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Usuário inativo → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Mensagem de erro\", () => pm.expect(pm.response.json().mensagem).to.include(\"Usuário inativo\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios/eu",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios",
+                "eu"
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "op{{sufixo}}"
+                },
+                {
+                  "key": "password",
+                  "value": "senha-forte-123"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar usuários (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "admin_login",
+      "value": "admin"
+    },
+    {
+      "key": "admin_senha",
+      "value": "admin123"
+    },
+    {
+      "key": "operador_login",
+      "value": "operador"
+    },
+    {
+      "key": "operador_senha",
+      "value": "operador123"
+    }
+  ]
+}

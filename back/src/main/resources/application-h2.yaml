@@ -1,0 +1,17 @@
+# Perfil dos testes: banco H2 em memória, no modo de compatibilidade com o MySQL.
+# Também serve para rodar a API sem Docker:
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
+spring:
+  datasource:
+    # LOCK_TIMEOUT: quanto uma operação espera a trava de um produto (SELECT ... FOR UPDATE).
+    url: jdbc:h2:mem:kardex;MODE=MySQL;DATABASE_TO_LOWER=TRUE;LOCK_TIMEOUT=10000
+    username: sa
+    password:
+  flyway:
+    # Sem a pasta db/mysql: os triggers usam sintaxe que só o MySQL entende.
+    locations: classpath:db/migration
+
+app:
+  alertas:
+    email:
+      ativo: false

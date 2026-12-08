@@ -1,0 +1,109 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Alertas</h1>
+    <p class="subtitulo">
+      A rotina roda todo dia às 7h e envia estes alertas para o log e o e-mail.
+      @if (alertas(); as alertas) {
+        Atualizado em {{ alertas.geradoEm | date: 'dd/MM HH:mm' }}.
+      }
+    </p>
+  </div>
+  @if (sessao.admin()) {
+    <button type="button" class="destaque" [disabled]="verificando()" (click)="verificarAgora()">
+      <app-icone nome="alertas" [tamanho]="17" />
+      {{ verificando() ? 'Enviando…' : 'Rodar a rotina agora' }}
+    </button>
+  }
+</header>
+
+@if (alertas(); as alertas) {
+  <div class="colunas">
+    <section class="card">
+      <div class="card-cabecalho">
+        <h2>
+          Abaixo do mínimo <span class="contagem">{{ alertas.estoqueBaixo.length }}</span>
+        </h2>
+      </div>
+      <ul class="lista">
+        @for (item of alertas.estoqueBaixo; track item.produtoId) {
+          <li>
+            <a class="linha" [routerLink]="['/produtos', item.produtoId]">
+              <span class="linha-texto">
+                <strong>{{ item.nome }}</strong>
+                <small
+                  >{{ item.estoqueAtual | qtd: item.unidadeMedida }} de
+                  {{ item.estoqueMinimo | qtd: item.unidadeMedida }}</small
+                >
+              </span>
+              <span class="pilula pessego">faltam {{ item.faltam | qtd: item.unidadeMedida }}</span>
+              <app-anel
+                [percentual]="percentual(item.estoqueAtual, item.estoqueMinimo)"
+                [alerta]="true"
+                [tamanho]="40"
+              />
+            </a>
+          </li>
+        } @empty {
+          <li class="vazio">Nenhum produto abaixo do mínimo.</li>
+        }
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="card-cabecalho">
+        <h2>
+          Vencem em até {{ alertas.diasAntecedencia }} dias
+          <span class="contagem">{{ alertas.vencendo.length }}</span>
+        </h2>
+      </div>
+      <ul class="lista">
+        @for (lote of alertas.vencendo; track lote.loteId) {
+          <li>
+            <a class="linha" [routerLink]="['/produtos', lote.produtoId]">
+              <span class="selo ambar"><app-icone nome="calendario" [tamanho]="18" /></span>
+              <span class="linha-texto">
+                <strong>{{ lote.produtoNome }}</strong>
+                <small>Lote {{ lote.lote }} · {{ lote.validade | date: 'dd/MM/yyyy' }}</small>
+              </span>
+              <span class="pilula ambar">{{ lote.diasParaVencer | prazo }}</span>
+              <span class="risco"
+                ><span>{{ lote.saldo | qtd: lote.unidadeMedida }} no lote</span
+                ><span>{{ lote.valorEmRisco | currency }}</span></span
+              >
+            </a>
+          </li>
+        } @empty {
+          <li class="vazio">Nenhum lote perto de vencer.</li>
+        }
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="card-cabecalho">
+        <h2>
+          Vencidos com saldo <span class="contagem">{{ alertas.vencidos.length }}</span>
+        </h2>
+      </div>
+      <ul class="lista">
+        @for (lote of alertas.vencidos; track lote.loteId) {
+          <li>
+            <a class="linha" [routerLink]="['/produtos', lote.produtoId]">
+              <span class="selo pessego"><app-icone nome="perda" [tamanho]="18" /></span>
+              <span class="linha-texto">
+                <strong>{{ lote.produtoNome }}</strong>
+                <small>Lote {{ lote.lote }} · registre a perda</small>
+              </span>
+              <span class="pilula pessego">{{ lote.diasParaVencer | prazo }}</span>
+              <span class="risco"
+                ><span>{{ lote.saldo | qtd: lote.unidadeMedida }} parados</span
+                ><span>{{ lote.valorEmRisco | currency }}</span></span
+              >
+            </a>
+          </li>
+        } @empty {
+          <li class="vazio">Nenhum lote vencido no estoque.</li>
+        }
+      </ul>
+    </section>
+  </div>
+}

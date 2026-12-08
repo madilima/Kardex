@@ -1,0 +1,109 @@
+<div class="layout">
+  <aside class="menu">
+    <a class="marca" routerLink="/painel" aria-label="Kardex: painel">
+      <app-logo [tamanho]="36" />
+      <span class="marca-nome">Kardex<small>Gestão de estoque</small></span>
+    </a>
+
+    <nav aria-label="Menu principal">
+      <p class="menu-rotulo">Operação</p>
+      @for (item of operacao; track item.rota) {
+        <a [routerLink]="item.rota" routerLinkActive="ativo">
+          <app-icone [nome]="item.icone" [tamanho]="19" />
+          <span class="item-nome">{{ item.rotulo }}</span>
+          @if (item.rota === '/alertas' && alertas.total()) {
+            <span class="contador" [attr.aria-label]="alertas.total() + ' alertas'">{{
+              alertas.total()
+            }}</span>
+          }
+        </a>
+      }
+
+      @if (sessao.admin()) {
+        <p class="menu-rotulo">Gestão</p>
+        @for (item of gestao; track item.rota) {
+          <a [routerLink]="item.rota" routerLinkActive="ativo">
+            <app-icone [nome]="item.icone" [tamanho]="19" />
+            <span class="item-nome">{{ item.rotulo }}</span>
+          </a>
+        }
+      }
+    </nav>
+
+    <div class="menu-base">
+      <div class="rotina">
+        <span class="rotina-icone"><app-icone nome="relogio" [tamanho]="18" /></span>
+        <strong>Rotina de alertas</strong>
+        <p>Todo dia às 7h: estoque baixo e validades, no log e por e-mail.</p>
+        @if (sessao.admin()) {
+          <button type="button" class="pequeno" [disabled]="verificando" (click)="verificarAgora()">
+            {{ verificando ? 'Verificando…' : 'Verificar agora' }}
+          </button>
+        }
+      </div>
+      <button type="button" class="sair" (click)="sair()">
+        <app-icone nome="sair" [tamanho]="18" />
+        <span class="item-nome">Sair</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="principal">
+    <header class="topo">
+      <form class="busca" role="search" (ngSubmit)="buscar()">
+        <app-icone nome="busca" [tamanho]="17" />
+        <input
+          name="busca"
+          placeholder="Buscar produto por nome ou SKU"
+          aria-label="Buscar produto"
+          [(ngModel)]="busca"
+        />
+      </form>
+
+      <div class="topo-direita">
+        <button
+          type="button"
+          class="secundario icone-so"
+          [attr.aria-label]="tema.atual() === 'claro' ? 'Usar tema escuro' : 'Usar tema claro'"
+          (click)="alternarTema()"
+        >
+          <app-icone [nome]="tema.atual() === 'claro' ? 'lua' : 'sol'" [tamanho]="18" />
+        </button>
+        @if (sessao.usuario(); as usuario) {
+          <div class="perfil">
+            <span class="avatar" aria-hidden="true">{{ iniciais(usuario.nome) }}</span>
+            <span class="perfil-texto">
+              <strong>{{ usuario.nome }}</strong>
+              <small>{{ usuario.perfil === 'ADMIN' ? 'Administrador' : 'Operador' }}</small>
+            </span>
+          </div>
+        }
+      </div>
+    </header>
+
+    <main class="conteudo">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+
+<div class="avisos" aria-live="polite">
+  @for (aviso of avisos.lista(); track aviso.id) {
+    <div
+      class="aviso"
+      [class.erro]="aviso.tipo === 'erro'"
+      [attr.role]="aviso.tipo === 'erro' ? 'alert' : 'status'"
+    >
+      <app-icone [nome]="aviso.tipo === 'erro' ? 'aviso' : 'check'" [tamanho]="18" />
+      <span>{{ aviso.texto }}</span>
+      <button
+        type="button"
+        class="fantasma icone-so pequeno"
+        aria-label="Fechar aviso"
+        (click)="avisos.fechar(aviso.id)"
+      >
+        <app-icone nome="fechar" [tamanho]="16" />
+      </button>
+    </div>
+  }
+</div>

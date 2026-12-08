@@ -1,0 +1,181 @@
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Produtos</h1>
+    <p class="subtitulo">
+      {{ resumo().total }} produto(s) · {{ resumo().baixos }} abaixo do mínimo
+    </p>
+  </div>
+  @if (sessao.admin()) {
+    <button type="button" class="destaque" (click)="cadastrando.set(true)">
+      <app-icone nome="mais" [tamanho]="17" /> Novo produto
+    </button>
+  }
+</header>
+
+<div class="filtros">
+  <form class="busca" role="search" (ngSubmit)="carregar()">
+    <app-icone nome="busca" [tamanho]="17" />
+    <input
+      name="busca"
+      placeholder="Nome ou SKU"
+      aria-label="Buscar por nome ou SKU"
+      [(ngModel)]="filtro.busca"
+      (ngModelChange)="carregar()"
+    />
+  </form>
+  <select
+    name="categoria"
+    aria-label="Categoria"
+    [(ngModel)]="filtro.categoriaId"
+    (ngModelChange)="carregar()"
+  >
+    <option [ngValue]="null">Todas as categorias</option>
+    @for (categoria of categorias(); track categoria.id) {
+      <option [ngValue]="categoria.id">{{ categoria.nome }}</option>
+    }
+  </select>
+  <div class="chips">
+    <button
+      type="button"
+      class="chip"
+      [class.ativo]="filtro.abaixoDoMinimo"
+      [attr.aria-pressed]="filtro.abaixoDoMinimo"
+      (click)="alternarAbaixoDoMinimo()"
+    >
+      Abaixo do mínimo
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.ativo]="filtro.incluirInativos"
+      [attr.aria-pressed]="filtro.incluirInativos"
+      (click)="filtro.incluirInativos = !filtro.incluirInativos; carregar()"
+    >
+      Incluir inativos
+    </button>
+  </div>
+</div>
+
+<section class="card" [class.carregando]="carregando()">
+  <div class="tabela-rolagem">
+    <table>
+      <thead>
+        <tr>
+          <th>Produto</th>
+          <th>Categoria</th>
+          <th>Estoque</th>
+          <th class="direita">Mínimo</th>
+          <th class="direita">Custo</th>
+          <th class="direita">Venda</th>
+          <th>Situação</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (produto of produtos(); track produto.id) {
+          <tr
+            class="clicavel"
+            tabindex="0"
+            (click)="abrir(produto)"
+            (keydown.enter)="abrir(produto)"
+          >
+            <td>
+              <span class="forte">{{ produto.nome }}</span>
+              <small>{{ produto.sku }}{{ produto.perecivel ? ' · perecível' : '' }}</small>
+            </td>
+            <td>{{ produto.categoriaNome }}</td>
+            <td>
+              <div class="estoque">
+                <span class="numero">{{ produto.estoqueAtual | qtd: produto.unidadeMedida }}</span>
+                <div class="barra" [class.alerta]="produto.abaixoDoMinimo">
+                  <span [style.width.%]="nivel(produto)"></span>
+                </div>
+              </div>
+            </td>
+            <td class="direita numero">{{ produto.estoqueMinimo | qtd: produto.unidadeMedida }}</td>
+            <td class="direita numero">{{ produto.precoCusto | currency }}</td>
+            <td class="direita numero">{{ produto.precoVenda | currency }}</td>
+            <td>
+              @if (!produto.ativo) {
+                <span class="pilula">Inativo</span>
+              } @else if (produto.abaixoDoMinimo) {
+                <span class="pilula pessego">Repor</span>
+              } @else {
+                <span class="pilula verde">Ok</span>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="vazio">Nenhum produto com esses filtros.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+@if (cadastrando()) {
+  <app-modal
+    titulo="Novo produto"
+    subtitulo="SKU, unidade e “perecível” não mudam depois do cadastro."
+    [largura]="620"
+    (fechar)="cadastrando.set(false)"
+  >
+    <form class="formulario" (ngSubmit)="cadastrar()" novalidate>
+      <div class="campos">
+        <label>
+          SKU
+          <input name="sku" placeholder="LAT-LEITE-1L" [(ngModel)]="novo.sku" />
+        </label>
+        <label>
+          Nome
+          <input name="nome" [(ngModel)]="novo.nome" />
+        </label>
+        <label>
+          Categoria
+          <select name="categoria" [(ngModel)]="novo.categoriaId">
+            <option [ngValue]="null" disabled>Escolha</option>
+            @for (categoria of categorias(); track categoria.id) {
+              <option [ngValue]="categoria.id">{{ categoria.nome }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Unidade
+          <select name="unidade" [(ngModel)]="novo.unidadeMedida">
+            @for (unidade of unidades; track unidade.valor) {
+              <option [value]="unidade.valor">{{ unidade.rotulo }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Preço de custo (R$)
+          <input name="custo" type="number" min="0" step="0.01" [(ngModel)]="novo.precoCusto" />
+        </label>
+        <label>
+          Preço de venda (R$)
+          <input name="venda" type="number" min="0" step="0.01" [(ngModel)]="novo.precoVenda" />
+        </label>
+        <label>
+          Estoque mínimo
+          <input name="minimo" type="number" min="0" [(ngModel)]="novo.estoqueMinimo" />
+        </label>
+        <label class="checkbox" style="align-self: end; height: 42px">
+          <input name="perecivel" type="checkbox" [(ngModel)]="novo.perecivel" />
+          Perecível (entradas com validade)
+        </label>
+        <label class="campo-largo">
+          Descrição
+          <input name="descricao" placeholder="Opcional" [(ngModel)]="novo.descricao" />
+        </label>
+      </div>
+      @if (erroCadastro()) {
+        <p class="erro-texto" role="alert">{{ erroCadastro() }}</p>
+      }
+      <div class="rodape">
+        <button type="button" class="secundario" (click)="cadastrando.set(false)">Cancelar</button>
+        <button type="submit" class="destaque">Cadastrar</button>
+      </div>
+    </form>
+  </app-modal>
+}
