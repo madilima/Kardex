@@ -29,6 +29,22 @@ O visual segue dashboards de referência: menu lateral escuro, destaque verde-li
 | **Relatórios** (admin) | Giro: ranking de quem mais gira e a tabela completa. Balanço: gráfico em cascata (inicial + entradas − saídas − perdas ± ajustes = final). Download em CSV e PDF. |
 | **Categorias** e **Usuários** (admin) | Cadastro, edição, exclusão de categoria vazia, inativação de usuário. |
 
+### Prints
+
+![Painel com valor em estoque, produtos ativos, abaixo do mínimo, validades, gráfico de saídas dos últimos 30 dias e lotes perto de vencer](docs/prints/painel.png)
+
+| Login | Produtos |
+|---|---|
+| ![Tela de login com os usuários de exemplo admin e operador](docs/prints/login.png) | ![Catálogo de produtos com busca, filtros e barra de estoque em relação ao mínimo](docs/prints/produtos.png) |
+
+| Produto | Movimentações |
+|---|---|
+| ![Ficha do Leite integral com estoque, valor e os lotes na ordem de saída, o vencido marcado](docs/prints/produto.png) | ![Histórico de movimentações com filtros por período, tipo, produto e usuário](docs/prints/movimentacoes.png) |
+
+| Alertas | Relatórios |
+|---|---|
+| ![Alertas de estoque abaixo do mínimo, vencendo em 15 dias e vencidos com saldo](docs/prints/alertas.png) | ![Relatório de giro de estoque com o ranking de quem mais gira](docs/prints/relatorios.png) |
+
 ## Tecnologias
 
 | Camada | Tecnologias |
